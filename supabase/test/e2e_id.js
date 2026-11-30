@@ -71,6 +71,24 @@ const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) process.e
   await C.waitForTimeout(2500);
   ok((await db.query("select count(*)::int n from center_data d join centers c on c.id = d.center_id where c.name = '한빛지역아동센터'")).rows[0].n === 0, '멈춘 센터는 서버에 기록을 쓸 수 없음 (읽기 결과: ' + blockedRead + ')');
   await db.query("update centers set blocked = false where name = '한빛지역아동센터'");
+  // ---- 틀린 코드 잠금: 10번 틀리면 맞는 코드도 15분 동안 안 됨 (초대 코드·개설 코드 함께 셈, 사람마다 따로)
+  const L = await page(SE + '#home', 'L'); await signup(L, 'locktest01');
+  const uid = (await db.query("select id from auth.users where email='locktest01@example.com'")).rows[0].id;
+  const tries = async () => (await db.query('select count(*)::int n from join_attempts where user_id=$1', [uid])).rows[0].n;
+  const call = (fn, x) => L.evaluate(([f, v]) => (f === 'join' ? CC.joinCenter(v, '시험') : CC.createCenter('시험센터', '시험', true, v)).then(() => 'ok', e => e.msg), [fn, x]);
+  let last = ''; for (let i = 0; i < 5; i++) last = await call('join', 'WRONG00' + i);
+  ok(last.includes('초대 코드가 맞지 않아요') && await tries() === 5, '틀린 초대 코드 5번이 서버에 기록됨');
+  for (let i = 0; i < 4; i++) last = await call('create', 'OPEN-BAD00' + i);
+  ok(last.includes('개설 코드가 맞지 않아요') && await tries() === 9, '틀린 개설 코드도 함께 셈 (9번)');
+  ok(!(await L.evaluate(() => localStorage.getItem('cc.center'))), '틀리면 센터에 들어가지 않음');
+  await Promise.all([1, 2, 3, 4, 5, 6].map(i => call('join', 'PARA000' + i)));
+  ok(await tries() === 10, '한꺼번에 6번 보내도 10번까지만 (' + await tries() + ')');
+  ok((await call('join', code)).includes('15분'), '10번 틀린 뒤에는 맞는 초대 코드도 잠김');
+  const oc3 = (await db.query("select public.new_open_code('잠금') c")).rows[0].c;
+  ok((await call('create', oc3)).includes('15분'), '10번 틀린 뒤에는 맞는 개설 코드도 잠김');
+  ok((await db.query('select used_at from center_open_codes where code=$1', [oc3])).rows[0].used_at === null, '잠긴 동안 개설 코드는 쓰이지 않음');
+  await db.query("update join_attempts set at = now() - interval '16 minutes' where user_id=$1", [uid]);
+  ok(await call('join', code) === 'ok', '15분이 지나면 맞는 코드로 들어갈 수 있음');
   // ---- 비밀번호 바꾸기 → 로그아웃 → 새 비밀번호로 로그인 (프로그램 서포터에서도 같은 계정)
   await B.click('#ccChip'); await B.waitForSelector('[data-a="pw"]'); await B.click('[data-a="pw"]');
   await B.fill('#ccPw', 'newpass99'); await B.fill('#ccPw2', 'newpass99'); await B.click('[data-a="go"]'); await B.waitForTimeout(800);
