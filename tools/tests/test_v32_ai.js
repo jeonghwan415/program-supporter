@@ -55,6 +55,14 @@ const c = makeChecker();
   c.ok(!/"(logs|photos|evalr|participants)"/.test(JSON.stringify(body)), 'AI로 일지·사진·평가서는 보내지 않음');
   c.eq(body.output_config && body.output_config.format && body.output_config.format.type, 'json_schema', '답 모양을 JSON 형식으로 고정');
   if (outDir) await page.screenshot({ path: outDir + '/v32_ai_review.png', fullPage: false });
+  // 목표 문장만 다듬은 답 (숫자 그대로) → 적용하되 근거(reason)는 남아야 함
+  const g0 = await P(() => aiDraft());
+  const reasons = await P(() => plan.goals.map(g => g.reason));
+  g0.goals = g0.goals.map(g => ({ text: g.text.replace(/합니다\.$/, '하도록 돕습니다.'), measure: g.measure }));
+  queue.push(reply(g0)); await page.click('#aiBtn'); await page.waitForTimeout(400);
+  c.eq(await P(() => plan.aiReport.fields.goals.status), 'ok', '목표: 숫자 그대로 문장만 바뀌면 적용');
+  c.eq(await P(() => plan.goals.map(g => g.reason)), reasons, '목표를 적용해도 숫자 근거(reason)는 그대로');
+  c.eq(await P(() => plan.aiOriginal.goals.map(g => g.text)), orig.goals.map(g => g.text), '처음 원본의 목표는 그대로');
 
   // ── 4) 위험한 응답들 → 그 칸만 적용하지 않음 ──
   console.log('\n[4] 숫자·요청·빈칸 검사');
@@ -68,10 +76,11 @@ const c = makeChecker();
   queue.push(reply(bad));
   await page.click('#aiBtn'); await page.waitForTimeout(500);
   const st = await P(() => Object.fromEntries(AI_FIELDS.map(f => [f, plan.aiReport.fields[f].status])));
-  c.eq(st, { need: 'ok', purpose: 'warn', goals: 'blocked', methods: 'blocked', effects: 'blocked' }, '칸별 판정: 목표 숫자·요청 빠짐·새 숫자는 막고, 새 기관 이름은 확인 필요 (필요성은 앞에서 적용한 그대로)');
+  c.eq(st, { need: 'ok', purpose: 'warn', goals: 'ok', methods: 'blocked', effects: 'blocked' }, '칸별 판정: 요청 빠짐·새 숫자는 막고, 새 기관 이름은 확인 필요 (필요성·목표는 앞에서 적용한 상태 그대로)');
+  c.ok(await P(() => plan.aiReport.fields.goals.reasons.join(' ').includes('목표 1의 숫자가 바뀌었어요')), '목표: 이번 답(숫자 바뀜)은 막고 이유를 덧붙임');
   c.ok(await P(() => plan.aiReport.fields.need.reasons.join(' ').includes('다시 다듬은 답은 적용하지 않았어요: 빈 칸')), '필요성: 이번 답(빈칸)은 막고 이유를 덧붙임');
   c.eq(await P(() => AiGuard.check(aiSnapshot(plan), { need: '', purpose: plan.purpose, goals: plan.goals.map(g => ({ text: g.text, measure: g.measure })), methods: plan.methods, effects: lines(plan.effects) }, {}).fields.need.status), 'blocked', 'AiGuard: 빈칸 답은 blocked');
-  c.eq(await P(() => plan.goals.map(g => g.text)), orig.goals.map(g => g.text), '목표 숫자가 바뀐 답은 적용하지 않음 (목표 그대로)');
+  c.eq(await P(() => plan.goals.map(g => g.text)), cur.goals.map(g => g.text), '목표 숫자가 바뀐 답은 적용하지 않음 (목표 그대로)');
   c.ok(await P(() => plan.methods.includes('도서관 견학')), '선생님 요청이 빠진 운영 방법은 적용하지 않음');
   c.ok(await P(() => plan.need.length > 0), '빈칸 답은 적용하지 않음');
   c.ok(await P(() => plan.purpose.includes('행복나눔재단')), '확인 필요(warn) 칸은 적용하고 표시');

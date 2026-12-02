@@ -4547,7 +4547,12 @@ async function polishWithAI() {
     const changed = new Set(plan.aiChanged || []), applied = {};
     AI_FIELDS.forEach(f => {
       const st = result.fields[f];
-      if (st.status === "ok" || st.status === "warn") { plan[f] = JSON.parse(JSON.stringify(aiValue(f, out))); changed.add(f); applied[f] = plan[f]; }
+      if (st.status === "ok" || st.status === "warn") {
+        // 목표는 문장(text)·평가 방법(measure)만 바꾸고 근거(reason) 등 다른 칸은 그대로 (v3.1과 같은 방식)
+        if (f === "goals") out.goals.forEach((g, i) => { plan.goals[i].text = g.text; plan.goals[i].measure = g.measure; });
+        else plan[f] = JSON.parse(JSON.stringify(aiValue(f, out)));
+        changed.add(f); applied[f] = JSON.parse(JSON.stringify(plan[f]));
+      }
       if (st.status === "blocked") st.proposed = JSON.parse(JSON.stringify(aiValue(f, out)));
     });
     // 여러 번 다듬을 때: 앞에서 적용한 칸이 이번에는 막혔거나 그대로면, 앞의 적용 상태를 남기고 이번 이유만 덧붙임
