@@ -6,7 +6,7 @@
 npm install --no-save playwright && npx playwright install chromium   # 처음 한 번
 node tools/tests/run_snapshots.js                                      # 아래 예전 테스트 12개를 한 번에, 개선 전 출력(snapshots/)과 비교
 node tools/tests/test_v32_regression.js index.html .cache/shots        # 계산 값 · 옛 저장 자료 4종 · 예외 상황 (45개)
-node tools/tests/test_v32_ai.js index.html .cache/shots                # AI 안전장치, 가짜 AI 응답 (42개) — 진짜 API는 부르지 않음
+node tools/tests/test_v32_ai.js index.html .cache/shots                # AI 안전장치, 가짜 AI 응답 (46개) — 진짜 API는 부르지 않음
 node tools/tests/test_v32_ui.js index.html .cache/shots                # 진행 상태 · 휴대폰 설정 · 가로 넘침 · 글씨 크기 (24개)
 ```
 
