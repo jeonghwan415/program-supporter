@@ -18,7 +18,11 @@ function makeChecker() {
     const same = JSON.stringify(actual) === JSON.stringify(expected);
     ok(same, label, same ? undefined : { 기대: expected, 실제: actual });
   }
-  return { ok, eq, fails, count: () => n };
+  // v3.2.2 확인하지 못한 것은 통과로 세지 않고 따로 셈: 미검증(환경 때문에 확인 불가) / 미실행(서버 등이 없어 돌리지 못함)
+  const unver = [], notRun = [];
+  function unverified(label, why) { unver.push(label); console.log('- ' + label + ' — 미검증(환경)' + (why ? ': ' + why : '')); }
+  function skipped(label, why) { notRun.push(label); console.log('- ' + label + ' — 미실행' + (why ? ': ' + why : '')); }
+  return { ok, eq, fails, count: () => n, unverified, skipped, unver, notRun };
 }
 
 // 페이지 열기: 콘솔 오류·페이지 오류를 모아 둠. 사용 안내(투어)는 미리 꺼 둠
@@ -53,7 +57,7 @@ async function openPage(htmlPath, opts = {}) {
 }
 
 // v3.2.1 이 브라우저가 내려받은 파일의 이름을 그대로 알려 주는지 확인 (이름을 아는 파일을 한 번 내려받아 봄)
-// 일부 헤드리스 크롬(Chrome for Testing 158 등)은 모든 다운로드 이름을 'download'로 바꿔서, 그 환경에서는 파일명을 검증할 수 없어요.
+// 일부 헤드리스 크롬(Claude 작업 공간의 Chrome for Testing 158 등)은 한글이 들어간 다운로드 이름을 'download'로 바꿔서(영문 이름은 그대로), 그 환경에서는 한글 파일명을 검증할 수 없어요.
 async function canCheckDownloadNames(browser) {
   const ctx = await browser.newContext({ acceptDownloads: true });
   try {
@@ -65,7 +69,8 @@ async function canCheckDownloadNames(browser) {
 }
 
 function finish(c, errors) {
-  console.log('브라우저: ' + browserName + ' · 검사 ' + c.count() + '개 중 실패 ' + c.fails.length + '개');
+  const extra = (c.unver && c.unver.length ? ' · 미검증(환경) ' + c.unver.length + '개' : '') + (c.notRun && c.notRun.length ? ' · 미실행 ' + c.notRun.length + '개' : '');
+  console.log('브라우저: ' + browserName + ' · 검사 ' + c.count() + '개 중 실패 ' + c.fails.length + '개' + extra + (extra ? ' (미검증·미실행은 통과로 세지 않음)' : ''));
   console.log('ERRORS:', errors.length || c.fails.length ? [...errors, ...c.fails.map(f => '실패: ' + f)] : 'none');
   if (errors.length || c.fails.length) process.exitCode = 1;
 }

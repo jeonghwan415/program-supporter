@@ -9,7 +9,7 @@
 // v3.2.1 파일 이름: 스냅샷에는 실제 파일 이름이 들어 있어요(예: 프로그램서포터_백업_20261202.json).
 //   - 먼저 이 브라우저가 내려받은 파일 이름을 그대로 알려 주는지 확인해요(canCheckDownloadNames).
 //   - 알려 주면: 파일 이름도 글자 하나까지 그대로 비교해요.
-//   - 이름을 'download'로 바꾸는 브라우저면(Chrome for Testing 158 헤드리스 등): 파일 이름 줄만 '미검증(환경)'으로 따로 세요.
+//   - 한글이 들어간 파일 이름을 'download'로 바꾸는 브라우저면(Claude 작업 공간의 Chrome for Testing 158 등, 영문 이름은 그대로 줌): 파일 이름 줄만 '미검증(환경)'으로 따로 세요.
 //     통과로 세지 않고, 그 밖의 줄은 그대로 비교해요. 이름이 'download'가 아닌 다른 이름으로 다르면 그대로 '다름'이에요.
 const { spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -46,7 +46,7 @@ function unverifiableName(want, got) {
   const b = await pw.chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   const namesOk = await canCheckDownloadNames(b); await b.close();
   console.log('이 브라우저에서 파일 이름 확인: ' + (namesOk ? '가능 → 파일 이름도 그대로 비교' : '불가 → 파일 이름 줄은 미검증(환경)으로 따로 셈'));
-  let bad = 0, same = 0, unverTests = 0, unverLines = 0;
+  let bad = 0, same = 0, unverTests = 0, unverLines = 0, totalLines = 0, sameLines = 0, diffLines = 0;
   for (const t of tests) {
     const r = spawnSync(process.execPath, ['-r', path.join(dir, '_fixed_clock.js'), path.join(dir, t), html, shots], { encoding: 'utf8', timeout: 240000, env: process.env });
     const out = norm((r.stdout || '') + (r.stderr || ''));
@@ -54,14 +54,16 @@ function unverifiableName(want, got) {
     if (update || !fs.existsSync(snap)) { fs.writeFileSync(snap, out); console.log('저장  ' + t); continue; }
     const want = fs.readFileSync(snap, 'utf8').split('\n'), got = out.split('\n');
     const diffs = [], unver = [];
+    const nLines = want.filter(Boolean).length; totalLines += nLines;
     for (let i = 0; i < Math.max(want.length, got.length); i++) {
       if (want[i] === got[i]) continue;
       if (!namesOk && unverifiableName(want[i], got[i])) unver.push(i); else diffs.push(i);
     }
+    diffLines += diffs.length; unverLines += unver.length; sameLines += nLines - diffs.length - unver.length;
+    // v3.2.2 테스트 단위: 미검증 줄이 하나라도 있으면 '같음'이 아니라 '부분 확인'으로 세요 (통과로 세지 않음)
     if (!diffs.length && r.status === 0) {
-      same++;
-      if (unver.length) { unverTests++; unverLines += unver.length; console.log('같음  ' + t + '  (파일 이름 ' + unver.length + '줄 미검증(환경): ' + unver.map(i => want[i].slice(0, 60)).join(' | ') + ')'); }
-      else console.log('같음  ' + t);
+      if (unver.length) { unverTests++; console.log('부분  ' + t + '  (같음 ' + (nLines - unver.length) + '줄 · 파일 이름 ' + unver.length + '줄 미검증(환경): ' + unver.map(i => want[i].slice(0, 60)).join(' | ') + ')'); }
+      else { same++; console.log('같음  ' + t); }
       continue;
     }
     bad++;
@@ -69,7 +71,8 @@ function unverifiableName(want, got) {
     diffs.forEach(i => { console.log('   스냅샷: ' + (want[i] ?? '(없음)')); console.log('   지금  : ' + (got[i] ?? '(없음)')); });
   }
   if (update) { console.log('스냅샷을 새로 저장했어요.'); return; }
-  console.log('예전 테스트 ' + tests.length + '개: 같음 ' + same + ' · 다름 ' + bad + (unverTests ? ' · 그중 파일 이름 미검증(환경) ' + unverTests + '개 테스트 ' + unverLines + '줄' : ''));
-  console.log(bad ? 'ERRORS: 스냅샷과 다른 테스트 ' + bad + '개' : 'ERRORS: none' + (unverLines ? ' (파일 이름 ' + unverLines + '줄은 이 환경에서 확인하지 못함 — 통과로 세지 않음)' : ''));
+  console.log('예전 테스트 ' + tests.length + '개(테스트 단위): 완전 일치 ' + same + ' · 부분 확인 ' + unverTests + ' · 다름 ' + bad);
+  console.log('세부 줄 단위: ' + totalLines + '줄 중 같음 ' + sameLines + ' · 미검증(환경) ' + unverLines + ' · 다름 ' + diffLines + ' (미검증은 통과로 세지 않음)');
+  console.log(bad ? 'ERRORS: 스냅샷과 다른 테스트 ' + bad + '개' : 'ERRORS: none' + (unverLines ? ' (단, 파일 이름 ' + unverLines + '줄은 이 환경에서 확인하지 못함)' : ''));
   if (bad) process.exitCode = 1;
 })();

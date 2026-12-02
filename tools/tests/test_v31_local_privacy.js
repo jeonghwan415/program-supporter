@@ -19,7 +19,7 @@ const [, , htmlPath, outDir] = process.argv;
   ok(t.includes('저장된 기록: 1개 프로그램'), '이 컴퓨터에 저장된 기록 수 (1개 프로그램)');
   if (outDir) await p.screenshot({ path: outDir + '/v31_local.png' });
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.cc-dlg [data-a="backup"]')]);
-  // v3.2.1: 파일 이름 검사는 v3.1 원래 기준(.json) 그대로. 단, 이름을 'download'로 바꾸는 브라우저(Chrome for Testing 158 헤드리스 등)에서는
+  // v3.2.1: 파일 이름 검사는 v3.1 원래 기준(.json) 그대로. 단, 한글 이름을 'download'로 바꾸는 브라우저(Claude 작업 공간의 Chrome for Testing 158 등)에서는
   // 이름을 확인할 수 없으므로 통과로 세지 않고 '미검증(환경)'으로 따로 표시해요. (v3.2에서 'download'도 통과로 본 것은 기준 완화였어서 되돌림)
   const name = dl.suggestedFilename();
   if (await require('./_check').canCheckDownloadNames(b)) ok(/\.json$/.test(name), '[백업 파일 받기] → ' + name);
