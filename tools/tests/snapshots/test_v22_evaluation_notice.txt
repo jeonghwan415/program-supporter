@@ -15,7 +15,7 @@ infoClear: ""
 계획서에 의견 수렴: true | 아동 평가회: true
 통신문: true true true true true true
 회신서 끄기: true
-워드 파일: download
+워드 파일: 나들이·체험 탐험대_가정통신문.doc
 평가 칸 참여: true
 복원 지표 선택: n/a 2-1 문화프로그램 | note: 10월 아동자치회에서 9명 중 7명이 나들이를 원함
 지운 뒤 목록 숨김: true | 키워드 선택: 0

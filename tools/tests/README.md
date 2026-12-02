@@ -4,17 +4,19 @@
 
 ```
 npm install --no-save playwright && npx playwright install chromium   # 처음 한 번
+node tools/tests/run_ci.js --snapshots --v32                           # v3.2.1: 아래를 모두 끝까지 돌리고 통과·실패·미실행 표로 (GitHub Actions도 이것)
 node tools/tests/run_snapshots.js                                      # 아래 예전 테스트 12개를 한 번에, 개선 전 출력(snapshots/)과 비교
 node tools/tests/test_v32_regression.js index.html .cache/shots        # 계산 값 · 옛 저장 자료 4종 · 예외 상황 (45개)
-node tools/tests/test_v32_ai.js index.html .cache/shots                # AI 안전장치, 가짜 AI 응답 (46개) — 진짜 API는 부르지 않음
+node tools/tests/test_v32_ai.js index.html .cache/shots                # AI 안전장치, 가짜 AI 응답 (52개) — 진짜 API는 부르지 않음
 node tools/tests/test_v32_ui.js index.html .cache/shots                # 진행 상태 · 휴대폰 설정 · 가로 넘침 · 글씨 크기 (24개)
 ```
 
 | 파일 | 하는 일 |
 |---|---|
-| `_check.js` | 값 검사 도구. 기대와 다르면 ✗ + 종료 코드 1. `PW_BROWSER=firefox|webkit`이면 그 브라우저로 |
+| `_check.js` | 값 검사 도구. 기대와 다르면 ✗ + 종료 코드 1. `PW_BROWSER=firefox|webkit`이면 그 브라우저로. `canCheckDownloadNames()`: 이 브라우저가 파일 이름을 그대로 주는지, `expectingErrorsFrom(주소, 동작)`: 일부러 실패시키는 동안 그 주소에서 생긴 콘솔 오류만 따로 모음(그 밖의 오류는 실패) |
 | `_fixed_clock.js` | 브라우저 시계를 2026-12-02 10:00(한국)으로 맞춰서 날마다 같은 출력 |
-| `run_snapshots.js` | 예전 테스트 12개 출력 ↔ `snapshots/*.txt`. 화면 문구를 **일부러** 바꿨으면 `--update` 후 커밋 메시지에 이유 |
+| `run_snapshots.js` | 예전 테스트 12개 출력 ↔ `snapshots/*.txt`. 화면 문구를 **일부러** 바꿨으면 `--update` 후 커밋 메시지에 이유. 스냅샷에는 **실제 파일 이름**이 있어요. 내려받은 파일 이름을 바꾸는 브라우저(Chrome for Testing 158 헤드리스 등)에서는 그 줄만 '미검증(환경)'으로 따로 세요(통과로 세지 않음) |
+| `run_ci.js` | 테스트를 끝까지 모두 돌리고, 실패가 하나라도 있으면 종료 코드 1. 브라우저별 통과·실패·미실행 표를 GitHub Summary에 남김 |
 | `fixtures/legacy_*.json` | 실제 옛 버전(v2.2·v2.8·v3.0·v3.1)으로 만든 저장 견본. 다시 만들기: `fixtures/make_fixtures.js` |
 
 결과 기록은 [docs/15_테스트결과.md](../../docs/15_테스트결과.md) — **실제로 돌린 것만** 적어요.

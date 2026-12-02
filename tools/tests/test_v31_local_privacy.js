@@ -19,11 +19,14 @@ const [, , htmlPath, outDir] = process.argv;
   ok(t.includes('저장된 기록: 1개 프로그램'), '이 컴퓨터에 저장된 기록 수 (1개 프로그램)');
   if (outDir) await p.screenshot({ path: outDir + '/v31_local.png' });
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.cc-dlg [data-a="backup"]')]);
-  // v3.2: 일부 크롬(헤드리스)은 blob 다운로드 이름을 'download'로 바꿔요(프로그램과 무관, 2026-12-02 확인).
-  // 그래서 이름 대신 받은 파일의 내용이 백업 파일인지 검사해요. 이름이 있으면 .json인지도 봐요.
+  // v3.2.1: 파일 이름 검사는 v3.1 원래 기준(.json) 그대로. 단, 이름을 'download'로 바꾸는 브라우저(Chrome for Testing 158 헤드리스 등)에서는
+  // 이름을 확인할 수 없으므로 통과로 세지 않고 '미검증(환경)'으로 따로 표시해요. (v3.2에서 'download'도 통과로 본 것은 기준 완화였어서 되돌림)
   const name = dl.suggestedFilename();
+  if (await require('./_check').canCheckDownloadNames(b)) ok(/\.json$/.test(name), '[백업 파일 받기] → ' + name);
+  else console.log('- [백업 파일 받기] → 미검증(환경): 이 브라우저는 내려받은 파일 이름을 바꿔서 확인할 수 없음 (' + name + ')');
+  // v3.2에서 더한 검사: 받은 파일의 내용이 백업 파일인지 (이름과 따로)
   let body = null; try { body = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')); } catch (e) {}
-  ok(body && body.app === 'program-supporter' && Object.keys(body.plans || {}).length === 1 && (name === 'download' || /\.json$/.test(name)), '[백업 파일 받기] → 백업 파일 내용 (계획서 1개) · 이름 ' + name);
+  ok(body && body.app === 'program-supporter' && Object.keys(body.plans || {}).length === 1, '[백업 파일 받기] → 백업 파일 내용 (계획서 1개)');
   await p.click('.cc-dlg [data-a="wipe"]');
   ok((await p.textContent('.cc-dlg')).includes('되살릴 수 없어요'), '지우기 전에 한 번 더 확인');
   await p.click('.cc-dlg [data-v=""]');

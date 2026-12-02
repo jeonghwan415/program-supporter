@@ -6,8 +6,10 @@ const [, , htmlPath, outDir] = process.argv;
 const c = makeChecker();
 
 (async () => {
-  // 가짜 서버가 일부러 401·429·끊김을 보내면 브라우저가 콘솔에 '불러오기 실패'를 남겨요 → 이 세 가지만 예상된 오류로 봄
-  const { browser, page, errors } = await openPage(htmlPath, { allowConsole: [/status of 401/, /status of 429/, /ERR_INTERNET_DISCONNECTED/] });
+  // v3.2.1: 가짜 서버가 일부러 401·429·끊김을 보내면 브라우저가 콘솔에 남기는 오류는 문구가 브라우저마다 달라요.
+  // 그래서 문구 목록 대신 '일부러 실패시키는 동안 + api.anthropic.com 요청에서 생긴 오류'만 예상된 오류로 따로 모으고(expectingErrorsFrom),
+  // 실제로 요청이 나갔는지·별이 안내·계획서가 그대로인지로 검증해요. 그 밖의 콘솔 오류는 모두 실패예요.
+  const { browser, page, errors, expectingErrorsFrom } = await openPage(htmlPath);
   // ── 가짜 AI 서버 ──
   const queue = []; const sent = [];
   await page.route('https://api.anthropic.com/**', async route => {
@@ -113,8 +115,11 @@ const c = makeChecker();
     [{ status: 200, body: JSON.stringify({ content: [], stop_reason: 'refusal' }) }, '처리하지 않았어요', 'AI가 거절']
   ];
   for (const [r, msg, label] of cases) {
-    queue.push(r); await page.click('#aiBtn'); await page.waitForTimeout(400);
+    const n0 = sent.length;
+    const seen = await expectingErrorsFrom('api.anthropic.com', async () => { queue.push(r); await page.click('#aiBtn'); await page.waitForTimeout(400); });
+    c.eq(sent.length - n0, 1, label + ': 실제로 AI 요청이 1번 나감');
     c.ok((await bubble()).includes(msg), label + ' → 안내');
+    if (seen.length) console.log('   (예상된 브라우저 오류 ' + seen.length + '개: ' + seen.map(t => t.slice(0, 70)).join(' | ') + ')');
   }
   c.eq(await P(() => JSON.stringify({ n: plan.need, g: plan.goals })), before, '오류가 나도 계획서는 그대로');
 

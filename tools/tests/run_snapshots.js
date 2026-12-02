@@ -1,12 +1,20 @@
-// 예전 테스트 12개의 출력(화면에 찍는 값)을 저장해 둔 '스냅샷'과 비교해요. (v3.2)
+// 예전 테스트 12개의 출력(화면에 찍는 값)을 저장해 둔 '스냅샷'과 비교해요. (v3.2, v3.2.1 고침)
 // 예전 테스트는 값을 찍기만 하고 틀려도 실패하지 않았어요. 이제 출력이 달라지면 실패해요.
 //
 //   node tools/tests/run_snapshots.js            비교 (다르면 종료 코드 1, 다른 줄을 보여 줌)
 //   node tools/tests/run_snapshots.js --update   일부러 바꾼 뒤 스냅샷 새로 저장 (바뀐 이유를 커밋 메시지에!)
 //
 // 시계는 2026-12-02 10:00(한국)으로 맞추고(_fixed_clock.js), 매번 바뀌는 사진 id만 가려요.
+//
+// v3.2.1 파일 이름: 스냅샷에는 실제 파일 이름이 들어 있어요(예: 프로그램서포터_백업_20261202.json).
+//   - 먼저 이 브라우저가 내려받은 파일 이름을 그대로 알려 주는지 확인해요(canCheckDownloadNames).
+//   - 알려 주면: 파일 이름도 글자 하나까지 그대로 비교해요.
+//   - 이름을 'download'로 바꾸는 브라우저면(Chrome for Testing 158 헤드리스 등): 파일 이름 줄만 '미검증(환경)'으로 따로 세요.
+//     통과로 세지 않고, 그 밖의 줄은 그대로 비교해요. 이름이 'download'가 아닌 다른 이름으로 다르면 그대로 '다름'이에요.
 const { spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
+const pw = require('playwright');
+const { canCheckDownloadNames } = require('./_check');
 const dir = __dirname, snapDir = path.join(dir, 'snapshots');
 const update = process.argv.includes('--update');
 const html = path.resolve(dir, '../../index.html');
@@ -18,18 +26,50 @@ const norm = s => s
   .replace(/idb:[a-z0-9]+/g, 'idb:<id>')
   .replace(/"(p|id)[a-z0-9]{8,}"/g, '"<id>"')
   .split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l && !/^\(node:\d+\)|--trace-warnings/.test(l)).join('\n') + '\n';
-let bad = 0;
-for (const t of tests) {
-  const r = spawnSync(process.execPath, ['-r', path.join(dir, '_fixed_clock.js'), path.join(dir, t), html, shots], { encoding: 'utf8', timeout: 240000, env: process.env });
-  const out = norm((r.stdout || '') + (r.stderr || ''));
-  const snap = path.join(snapDir, t.replace(/\.js$/, '.txt'));
-  if (update || !fs.existsSync(snap)) { fs.writeFileSync(snap, out); console.log('저장  ' + t); continue; }
-  const want = fs.readFileSync(snap, 'utf8');
-  if (want === out && r.status === 0) { console.log('같음  ' + t); continue; }
-  bad++;
-  console.log('다름  ' + t + (r.status ? ' (종료 코드 ' + r.status + ')' : ''));
-  const a = want.split('\n'), b = out.split('\n');
-  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { console.log('   스냅샷: ' + (a[i] ?? '(없음)')); console.log('   지금  : ' + (b[i] ?? '(없음)')); }
+
+const EXT = /\.(doc|hwpx|json|zip|ics|pdf)$/;
+// 이 환경에서 확인할 수 없는 '파일 이름 줄'인지: 앞부분은 같고, 스냅샷은 진짜 파일 이름, 지금은 'download' 또는 '미검증(환경)'
+function unverifiableName(want, got) {
+  if (want === undefined || got === undefined) return false;
+  for (const sep of [': ', '→ ']) {
+    const i = got.lastIndexOf(sep), j = want.lastIndexOf(sep);
+    if (i > 0 && i === j && got.slice(0, i) === want.slice(0, j) && got.slice(i + sep.length) === 'download' && EXT.test(want.slice(j + sep.length))) return true;
+  }
+  if (/^- /.test(got) && got.includes('미검증(환경)') && /^✓ /.test(want)) {
+    const g = got.slice(2).split('→')[0], w = want.slice(2).split('→')[0];
+    if (g === w && EXT.test(want.slice(want.lastIndexOf('→ ') + 2))) return true;
+  }
+  return false;
 }
-console.log(update ? '스냅샷을 새로 저장했어요.' : (bad ? 'ERRORS: 스냅샷과 다른 테스트 ' + bad + '개' : 'ERRORS: none'));
-if (bad) process.exitCode = 1;
+
+(async () => {
+  const b = await pw.chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+  const namesOk = await canCheckDownloadNames(b); await b.close();
+  console.log('이 브라우저에서 파일 이름 확인: ' + (namesOk ? '가능 → 파일 이름도 그대로 비교' : '불가 → 파일 이름 줄은 미검증(환경)으로 따로 셈'));
+  let bad = 0, same = 0, unverTests = 0, unverLines = 0;
+  for (const t of tests) {
+    const r = spawnSync(process.execPath, ['-r', path.join(dir, '_fixed_clock.js'), path.join(dir, t), html, shots], { encoding: 'utf8', timeout: 240000, env: process.env });
+    const out = norm((r.stdout || '') + (r.stderr || ''));
+    const snap = path.join(snapDir, t.replace(/\.js$/, '.txt'));
+    if (update || !fs.existsSync(snap)) { fs.writeFileSync(snap, out); console.log('저장  ' + t); continue; }
+    const want = fs.readFileSync(snap, 'utf8').split('\n'), got = out.split('\n');
+    const diffs = [], unver = [];
+    for (let i = 0; i < Math.max(want.length, got.length); i++) {
+      if (want[i] === got[i]) continue;
+      if (!namesOk && unverifiableName(want[i], got[i])) unver.push(i); else diffs.push(i);
+    }
+    if (!diffs.length && r.status === 0) {
+      same++;
+      if (unver.length) { unverTests++; unverLines += unver.length; console.log('같음  ' + t + '  (파일 이름 ' + unver.length + '줄 미검증(환경): ' + unver.map(i => want[i].slice(0, 60)).join(' | ') + ')'); }
+      else console.log('같음  ' + t);
+      continue;
+    }
+    bad++;
+    console.log('다름  ' + t + (r.status ? ' (종료 코드 ' + r.status + ')' : ''));
+    diffs.forEach(i => { console.log('   스냅샷: ' + (want[i] ?? '(없음)')); console.log('   지금  : ' + (got[i] ?? '(없음)')); });
+  }
+  if (update) { console.log('스냅샷을 새로 저장했어요.'); return; }
+  console.log('예전 테스트 ' + tests.length + '개: 같음 ' + same + ' · 다름 ' + bad + (unverTests ? ' · 그중 파일 이름 미검증(환경) ' + unverTests + '개 테스트 ' + unverLines + '줄' : ''));
+  console.log(bad ? 'ERRORS: 스냅샷과 다른 테스트 ' + bad + '개' : 'ERRORS: none' + (unverLines ? ' (파일 이름 ' + unverLines + '줄은 이 환경에서 확인하지 못함 — 통과로 세지 않음)' : ''));
+  if (bad) process.exitCode = 1;
+})();

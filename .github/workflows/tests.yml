@@ -1,7 +1,8 @@
 # 브라우저 자동 테스트 — main에 올리거나 PR을 열면 돌림
-# v3.2: ① 예전 테스트 12개는 '스냅샷 비교'(출력이 달라지면 실패)
-#       ② 새 테스트(test_v32_*)는 값 검사(기대와 다르면 실패)
-#       ③ 파이어폭스·웹킷(사파리 엔진) 호환성 — 결과를 보려고 돌리며, 실패해도 전체를 막지 않음(참고용)
+# v3.2.1: 크롬·파이어폭스·웹킷 모두 '실패는 실패로' 표시해요 (참고용 continue-on-error 없앰).
+#   · 한 테스트가 실패해도 나머지를 끝까지 돌리고(run_ci.js), 마지막에 실패가 하나라도 있으면 그 브라우저 작업이 실패예요.
+#   · 브라우저별 통과·실패·미실행 표는 각 실행의 Summary 화면에 남아요.
+#   · 예전 테스트 12개(스냅샷 비교)는 크롬 전용이에요. 파이어폭스·웹킷 표에는 '실행 대상 아님'으로 나와요.
 name: tests
 on:
   push:
@@ -11,43 +12,14 @@ on:
 permissions:
   contents: read
 jobs:
-  chromium:
+  browser-tests:
+    name: ${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Playwright 설치
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
-      - name: 예전 테스트 12개 — 스냅샷 비교
-        run: node tools/tests/run_snapshots.js
-      - name: 새 테스트 (값 검사)
-        run: |
-          mkdir -p .cache/shots
-          for t in tools/tests/test_v32_*.js; do
-            echo "::group::$t"
-            node "$t" index.html .cache/shots
-            echo "::endgroup::"
-          done
-      - name: 화면 캡처 올리기
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: .cache/shots
-          retention-days: 7
-  other-browsers:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,13 +29,19 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps ${{ matrix.browser }}
-      - name: 새 테스트 — ${{ matrix.browser }}
+      - name: 테스트 (끝까지 모두 실행, 실패가 있으면 실패)
         env:
           PW_BROWSER: ${{ matrix.browser }}
         run: |
-          mkdir -p .cache/shots
-          for t in tools/tests/test_v32_*.js; do
-            echo "::group::$t"
-            node "$t" index.html .cache/shots
-            echo "::endgroup::"
-          done
+          if [ "${{ matrix.browser }}" = "chromium" ]; then
+            node tools/tests/run_ci.js --snapshots --v32
+          else
+            node tools/tests/run_ci.js --v32
+          fi
+      - name: 화면 캡처 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: .cache/shots
+          retention-days: 7
