@@ -1,5 +1,26 @@
 # 브라우저 자동 테스트
 
+## v3.2부터 이렇게 돌려요
+
+```
+npm install --no-save playwright && npx playwright install chromium   # 처음 한 번
+node tools/tests/run_snapshots.js                                      # 아래 예전 테스트 12개를 한 번에, 개선 전 출력(snapshots/)과 비교
+node tools/tests/test_v32_regression.js index.html .cache/shots        # 계산 값 · 옛 저장 자료 4종 · 예외 상황 (45개)
+node tools/tests/test_v32_ai.js index.html .cache/shots                # AI 안전장치, 가짜 AI 응답 (42개) — 진짜 API는 부르지 않음
+node tools/tests/test_v32_ui.js index.html .cache/shots                # 진행 상태 · 휴대폰 설정 · 가로 넘침 · 글씨 크기 (24개)
+```
+
+| 파일 | 하는 일 |
+|---|---|
+| `_check.js` | 값 검사 도구. 기대와 다르면 ✗ + 종료 코드 1. `PW_BROWSER=firefox|webkit`이면 그 브라우저로 |
+| `_fixed_clock.js` | 브라우저 시계를 2026-12-02 10:00(한국)으로 맞춰서 날마다 같은 출력 |
+| `run_snapshots.js` | 예전 테스트 12개 출력 ↔ `snapshots/*.txt`. 화면 문구를 **일부러** 바꿨으면 `--update` 후 커밋 메시지에 이유 |
+| `fixtures/legacy_*.json` | 실제 옛 버전(v2.2·v2.8·v3.0·v3.1)으로 만든 저장 견본. 다시 만들기: `fixtures/make_fixtures.js` |
+
+결과 기록은 [docs/15_테스트결과.md](../../docs/15_테스트결과.md) — **실제로 돌린 것만** 적어요.
+
+## 예전 설명 (v3.1까지)
+
 프로그램을 고친 뒤 화면 흐름이 깨지지 않았는지 확인하는 스크립트예요. (Claude가 쓴 테스트)
 
 ```
