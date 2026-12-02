@@ -1,7 +1,10 @@
 // 테스트 공통 도구 (v3.2): 값이 기대와 다르면 ✗로 표시하고 종료 코드 1
 // 예전 테스트는 콘솔 오류만 보고 '통과'했어요. v3.2부터는 값도 검사해요.
-const { chromium } = require('playwright');
+const pw = require('playwright');
 const path = require('path');
+// PW_BROWSER=firefox|webkit 이면 그 브라우저로 (GitHub Actions의 브라우저 호환성 검사용)
+const browserName = process.env.PW_BROWSER || 'chromium';
+const chromium = { launch: (o = {}) => pw[browserName].launch(Object.assign(browserName === 'chromium' && process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}, o)) };
 
 function makeChecker() {
   const fails = [];
@@ -34,7 +37,7 @@ async function openPage(htmlPath, opts = {}) {
 }
 
 function finish(c, errors) {
-  console.log('검사 ' + c.count() + '개 중 실패 ' + c.fails.length + '개');
+  console.log('브라우저: ' + browserName + ' · 검사 ' + c.count() + '개 중 실패 ' + c.fails.length + '개');
   console.log('ERRORS:', errors.length || c.fails.length ? [...errors, ...c.fails.map(f => '실패: ' + f)] : 'none');
   if (errors.length || c.fails.length) process.exitCode = 1;
 }
