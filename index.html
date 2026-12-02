@@ -4149,12 +4149,20 @@ addEventListener("storage", e => {
 function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function getPlans() { const v = store.get("plans"); if (!v || typeof v !== "object") return {}; for (const k of Object.keys(v)) if (!/^[\w-]+$/.test(k) || !v[k] || typeof v[k] !== "object") delete v[k]; return v; }   // v3.1 id는 화면 단추에 쓰이므로 안전한 글자만
 function saveDraft() {
-  if (!plan) return store.set("draft", { input, plan: null });
+  if (!plan) return warnIfNotSaved(store.set("draft", { input, plan: null }));
   if (!curId) curId = newId();
   const all = getPlans();
   all[curId] = { input, plan, updated: lastSave = Date.now() };
   const ok = store.set("plans", all);
   store.set("cur", curId); store.del("draft");
+  return warnIfNotSaved(ok);
+}
+/* v3.2 저장 공간이 가득 차 저장하지 못하면 조용히 넘어가지 않고 알려 줌 (20초에 한 번만) */
+function warnIfNotSaved(ok) {
+  if (!ok && Date.now() > (warnIfNotSaved.until || 0)) {
+    warnIfNotSaved.until = Date.now() + 20000;
+    say("저장하지 못했어요.", "브라우저 저장 공간이 가득 찼어요. 지금 쓴 내용은 화면에만 있어요. '백업 파일 받기'를 누른 뒤, 다 끝난 프로그램을 지워 공간을 만들어 주세요.", "think", true);
+  }
   return ok;
 }
 // 계획서를 열 때마다: 예전 사진 옮기기 → 사진 읽어 오기 → 3단계면 다시 그리기
