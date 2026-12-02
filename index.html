@@ -87,6 +87,23 @@ a:not(.btn):hover { text-decoration-thickness: 2px; }
 /* v3.1 머리말 도구 줄: 센터 계정 · 글자 크기 · 화면 밝기 · 사용 안내 */
 .top-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 auto; }
 .top-tools .ai-set { min-height: 44px; }
+/* v3.2 휴대폰: 자주 안 쓰는 도구(모드·AI·사용 안내·글자·밝기)는 '설정 ▾' 안에. 저장 위치(ccChip)는 늘 보임 */
+#toolsMore { display: none; }
+@media (max-width: 720px) {
+  .topbar { padding-block: 12px 4px; }
+  #toolsMore { display: inline-flex; align-items: center; }
+  .top-tools:not(.open) > :not(#toolsMore):not(#ccChip) { display: none !important; }
+  .top-tools.open #toolsMore { order: 9; }
+}
+/* v3.2 진행 상태 한 줄: 지금 어디이고 무엇이 남았는지 */
+.progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -6px 0 14px; font-size: 15px; color: var(--muted); }
+.progress b { color: var(--ink); margin-right: 2px; }
+.progress .pg { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; }
+.progress button.pg { cursor: pointer; }
+.progress .pg.ok { border-color: #9fd4b4; }
+.progress .pg.todo { border-color: var(--yellow-deep); background: var(--yellow-soft); }
+.progress .arrow { color: var(--muted); }
+@media (max-width: 720px) { .progress { gap: 6px; margin-top: -8px; } .progress > b, .progress .arrow, .progress .lg { display: none; } .progress .pg { min-height: 34px; padding: 3px 10px; font-size: 14px; } }
 .top-tools .cc-zoom, .top-tools .cc-chip:not([data-cc]) { background: var(--surface); color: var(--ink); border-color: var(--line); }
 #zoomBtn, #themeBtn { font-size: .875rem; color: var(--muted); }
 @media (max-width: 720px) { .top-tools { justify-content: flex-start; } .top-tools #themeBtn { display: none; } .top-tools .cc-lbl { display: none; } .top-tools .cc-chip .cc-t { max-width: 52vw; } }
@@ -307,6 +324,8 @@ html.simple .simple-only { display: block; }
 .phr > summary::before { content: "+"; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--yellow); color: #1D2939; font-weight: 800; }
 .phr[open] > summary::before { content: "−"; }
 .phr > summary small { font-weight: 400; color: var(--muted); }
+/* v3.2 휴대폰에서 칸 이름 옆 작은 설명이 13px로 작아지던 것 → 최소 14px (디자인 원칙: 14px 미만 글씨 0개) */
+.field > span small, .phr > summary small { font-size: max(14px, .85em); }
 .phr-body { display: grid; gap: 10px; padding: 0 14px 14px; }
 .phr-tip { font-size: .9rem; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 0; }
 .phr-g { display: grid; gap: 6px; }
@@ -517,13 +536,14 @@ dialog::backdrop { background: rgba(10, 20, 35, .5); }
         <small>지역아동센터 프로그램 계획서 · 일지 · 평가서</small>
       </div>
     </div>
-    <div class="top-tools">
+    <div class="top-tools" id="topTools">
       <button type="button" class="ai-set mode-set" id="modeBtn" aria-pressed="true" title="간단히 보기 / 모든 기능 보기">모든 기능 보기</button>
       <button type="button" class="ai-set" id="aiSetBtn">AI 설정: <span id="aiState">꺼짐</span></button>
       <button type="button" class="ai-set" id="tourBtn" title="화면을 차례로 짚어 드려요">? 사용 안내</button>
       <button type="button" id="zoomBtn"></button>
       <button type="button" id="themeBtn"></button>
       <button type="button" id="ccChip"></button>
+      <button type="button" class="ai-set" id="toolsMore" aria-expanded="false" aria-controls="topTools">설정 ▾</button>
     </div>
   </header>
 
@@ -532,6 +552,7 @@ dialog::backdrop { background: rgba(10, 20, 35, .5); }
     <li data-s="2"><span class="num">2</span><span>계획서 확인</span></li>
     <li data-s="3"><span class="num">3</span><span>서류 만들기</span></li>
   </ol></nav>
+  <div class="progress no-print" id="progressLine"></div>
 
   <div class="guide">
     <svg class="byeol" id="byeol" viewBox="0 0 200 190" data-mood="normal" role="img" aria-label="동글동글한 노란 승합차 캐릭터 별이">
@@ -751,7 +772,7 @@ dialog::backdrop { background: rgba(10, 20, 35, .5); }
   </main>
 
   <footer class="site-foot no-print">
-    <span>프로그램 서포터 v3.0.1 · 만든 사람 jeonghwan0415</span>
+    <span>프로그램 서포터 v3.2 · 만든 사람 jeonghwan0415</span>
     <span>문장·양식 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · 코드 MIT · 무료로 쓰고 나눠 주세요 (판매 금지)</span>
     <span><a href="https://github.com/jeonghwan415/program-supporter/blob/main/docs/%EC%82%AC%EC%9A%A9%EC%84%A4%EB%AA%85%EC%84%9C.md" target="_blank" rel="noopener">사용 설명서</a> · <a href="https://github.com/jeonghwan415/program-supporter" target="_blank" rel="noopener">GitHub</a></span>
   </footer>
@@ -2584,6 +2605,7 @@ function renderReady() {
     need.map(([l, ok, to]) => ok ? '<span class="ok">' + l + "</span>"
       : '<button type="button" class="no" data-goto="' + to + '" title="' + l + ' 고르러 가기">' + l + "</button>").join("") +
     (extra ? '<span class="ok">5번 ' + extra + "개</span>" : "");
+  renderProgress();
 }
 
 document.getElementById("step1").addEventListener("click", e => {
@@ -4122,6 +4144,7 @@ document.getElementById("hwpxBtn").addEventListener("click", async () => {
    ============================================================ */
 function go(n) {
   step = n; document.body.dataset.step = n;
+  setTimeout(renderProgress, 0);
   say.quietUntil = Date.now() + 1500; // 단계를 옮기면 맨 위로 올라가니 아래 알림은 안 띄움
   ["step1", "step2", "step3"].forEach((id, i) => { document.getElementById(id).hidden = (i + 1) !== n; });
   document.querySelectorAll("#steps li").forEach(li => {
@@ -4177,7 +4200,24 @@ function saveDraft() {
   all[curId] = { input, plan, updated: lastSave = Date.now() };
   const ok = store.set("plans", all);
   store.set("cur", curId); store.del("draft");
+  renderProgress();
   return warnIfNotSaved(ok);
+}
+/* v3.2 진행 상태 한 줄 (단계 표시 아래). 누르면 그 단계로 */
+function renderProgress() {
+  const el = document.getElementById("progressLine"); if (!el) return;
+  if (!plan) {
+    const n = [!!input.type, !!curKw(), input.grades.length > 0, !!input.start].filter(Boolean).length;
+    el.innerHTML = "<b>진행 상태</b>" + '<span class="pg ' + (n === 4 ? "ok" : "todo") + '">① 고르기 ' + (n === 4 ? "✓" : n + "/4") + '</span><span class="arrow" aria-hidden="true">→</span><span class="pg">② 계획서</span><span class="arrow" aria-hidden="true">→</span><span class="pg">③ 서류</span>';
+    return;
+  }
+  const left = shownChecks(plan).filter(x => !x.ok).length;
+  const L = (plan.logs || []).slice(0, logCount(plan)), ld = L.filter(l => l && String(l.opinion || "").trim()).length;
+  const E = plan.evalr || {}, ev = !!String(E.opinion || "").trim() && plan.goals.every((g, i) => E.results && E.results[i] && E.results[i].status);
+  const btn = (cls, go, label, tab) => '<button type="button" class="pg ' + cls + '" data-pgo="' + go + '"' + (tab ? ' data-ptab="' + tab + '"' : "") + ">" + label + "</button>";
+  el.innerHTML = "<b>진행 상태</b>" + btn("ok", 1, "① 고르기 ✓") + '<span class="arrow" aria-hidden="true">→</span>' +
+    btn(left ? "todo" : "ok", 2, '② <span class="lg">계획서 </span>' + (left ? "확인할 곳 " + left : "계획서 ✓")) + '<span class="arrow" aria-hidden="true">→</span>' +
+    btn(ld < L.length ? "todo" : "ok", 3, "③ 일지 " + ld + "/" + L.length, "log") + btn(ev ? "ok" : "todo", 3, "평가서 " + (ev ? "✓" : "아직"), "eval");
 }
 /* v3.2 저장 공간이 가득 차 저장하지 못하면 조용히 넘어가지 않고 알려 줌 (20초에 한 번만) */
 function warnIfNotSaved(ok) {
@@ -4673,9 +4713,23 @@ async function polishWithAI() {
     { target: "#kwGroups", title: "② 분야 고르기", body: ["5대 영역으로 나눠 두었어요. 가장 가까운 것 하나를 누르세요.", "목록에 없으면 아래 칸에 직접 적어도 돼요."] },
     { target: "#makeBtn", title: "다 골랐으면 여기!", body: ["왼쪽에 빠진 항목이 보이면 눌러서 그 질문으로 갈 수 있어요.", "모르는 칸은 비워 두셔도 괜찮아요."] },
     { target: "#ccChip", title: "어디에 저장되나요?", body: ["지금은 <b>이 컴퓨터에만</b> 저장돼요.", "여기를 누르면 <b>센터 계정</b>으로 바꿔서 다른 컴퓨터·선생님과 함께 쓸 수 있어요. (관리자가 서버를 한 번 연결해야 해요)"] },
-    { target: "#zoomBtn", title: "글씨가 작으면", body: ["여기를 누를 때마다 글자가 커져요. 이 컴퓨터가 기억해요.", "다시 보고 싶으면 위의 <b>? 사용 안내</b>를 누르세요."] }
+    matchMedia("(max-width: 720px)").matches // v3.2 휴대폰에서는 글자 크기가 '설정 ▾' 안에 있어요
+      ? { target: "#toolsMore", title: "글씨가 작으면", body: ["<b>설정 ▾</b>을 누르면 글자 크기·AI 설정·사용 안내가 나와요.", "다시 보고 싶으면 설정 안의 <b>? 사용 안내</b>를 누르세요."] }
+      : { target: "#zoomBtn", title: "글씨가 작으면", body: ["여기를 누를 때마다 글자가 커져요. 이 컴퓨터가 기억해요.", "다시 보고 싶으면 위의 <b>? 사용 안내</b>를 누르세요."] }
   ];
   document.getElementById("tourBtn").addEventListener("click", () => { go(1); CC.tour(TOUR, "ps", true); });
+  // v3.2 휴대폰 '설정 ▾' 열기·닫기
+  document.getElementById("toolsMore").addEventListener("click", e => {
+    const tt = document.getElementById("topTools"), open = !tt.classList.contains("open");
+    tt.classList.toggle("open", open); e.currentTarget.setAttribute("aria-expanded", String(open)); e.currentTarget.textContent = open ? "설정 닫기 ▴" : "설정 ▾";
+  });
+  // v3.2 진행 상태 한 줄을 누르면 그 단계(와 서류 탭)로
+  document.getElementById("progressLine").addEventListener("click", e => {
+    const b = e.target.closest("[data-pgo]"); if (!b) return;
+    const n = Number(b.dataset.pgo); if (n > 1 && !plan) return;
+    if (b.dataset.ptab) { ui.tab = b.dataset.ptab; saveUi(); }
+    go(n);
+  });
   if (!navigator.webdriver && !EMBED) setTimeout(() => CC.tour(TOUR, "ps"), 900);
   go(1);
 })();
