@@ -28,9 +28,11 @@ function makeChecker() {
 // 페이지 열기: 콘솔 오류·페이지 오류를 모아 둠. 사용 안내(투어)는 미리 꺼 둠
 async function openPage(htmlPath, opts = {}) {
   const browser = opts.browser || await chromium.launch();
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1200, height: 900 }, acceptDownloads: true });
+  // v3.2.3 opts.clock(Date)를 주면 브라우저 시계를 그 시각(한국 시간대)으로 고정 → 날짜가 들어간 기대값을 프로그램 함수 없이 직접 적을 수 있음
+  const ctx = await browser.newContext(Object.assign({ viewport: opts.viewport || { width: 1200, height: 900 }, acceptDownloads: true }, opts.clock ? { timezoneId: 'Asia/Seoul' } : {}));
   if (opts.init) await ctx.addInitScript(opts.init);
   const page = await ctx.newPage();
+  if (opts.clock) await page.clock.install({ time: opts.clock });
   const errors = [];
   // v3.2.1 '예상된 오류 구간': 테스트가 일부러 요청을 실패시키는 동안(expect.on)에만,
   // 그 요청 주소(expect.url)에서 생긴 콘솔 오류를 따로 모아 둠. 그 밖의 오류·페이지 오류는 그대로 실패.

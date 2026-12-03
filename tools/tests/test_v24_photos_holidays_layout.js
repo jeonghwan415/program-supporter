@@ -23,7 +23,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR
   L('추석·한글날 없음:', !JSON.stringify(await p.evaluate(() => plan.schedule)).match(/9\/25|10\/9\(/));
 
   // 2) AI 부탁 글 복사 (키 없이)
-  await p.click('#aiCopyBtn'); await p.waitForTimeout(300);
+  // v3.2.3 복사 전에 '복사할 글 전체' 확인 창이 떠요 → [복사하기]를 눌러야 복사 (독립검증 3번). 출력(스냅샷)은 그대로
+  await p.click('#aiCopyBtn'); await p.waitForSelector('#askDlg[open]'); await p.click('#askYes'); await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
   L('복사 글:', clip.length > 300, '| 규칙 포함:', clip.includes('숫자'), '| 계획 포함:', clip.includes('"need"'), '| 말풍선:', (await p.textContent('#bubble')).includes('복사했어요'));
 

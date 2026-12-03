@@ -14,10 +14,11 @@ const grp = (t, s) => { console.log('::group::' + t); console.log(s); console.lo
 if (wantSnap) {
   const r = spawnSync(process.execPath, [path.join(dir, 'run_snapshots.js')], { encoding: 'utf8', timeout: 900000, env: process.env, cwd: root });
   const out = (r.stdout || '') + (r.stderr || ''); grp('예전 테스트 12개 (스냅샷 비교)', out);
-  const m = out.match(/예전 테스트 (\d+)개\(테스트 단위\): 완전 일치 (\d+) · 부분 확인 (\d+) · 다름 (\d+)/);
+  const m = out.match(/예전 테스트 (\d+)개\(테스트 단위\): 완전 일치 (\d+) · 부분 확인 (\d+) · 다름 (\d+) · 없음 (\d+)/);
   const l = out.match(/세부 줄 단위: (\d+)줄 중 같음 (\d+) · 미검증\(환경\) (\d+) · 다름 (\d+)/);
   if (m) {
-    rows.push(['예전 테스트 — 테스트 단위', m[1], m[2], m[4], m[3] !== '0' ? '부분 확인 ' + m[3] + '개' : '0', r.status !== 0 ? '실패' : m[3] !== '0' ? '미검증 있음' : '통과']);
+    // v3.2.3 스냅샷 없음은 실패 칸에 함께 셈 (다름 + 없음)
+    rows.push(['예전 테스트 — 테스트 단위', m[1], m[2], String(+m[4] + +m[5]) + (m[5] !== '0' ? ' (스냅샷 없음 ' + m[5] + ')' : ''), m[3] !== '0' ? '부분 확인 ' + m[3] + '개' : '0', r.status !== 0 ? '실패' : m[3] !== '0' ? '미검증 있음' : '통과']);
     if (m[3] !== '0') warns.push('예전 테스트 ' + m[3] + '개는 부분 확인(파일 이름 미검증)');
   } else rows.push(['예전 테스트 — 테스트 단위', '?', '?', '?', '중단됨', '실패']);
   if (l) rows.push(['예전 테스트 — 세부 줄 단위', l[1], l[2], l[4], l[3] !== '0' ? '미검증 ' + l[3] + '줄' : '0', r.status !== 0 ? '실패' : l[3] !== '0' ? '미검증 있음' : '통과']);

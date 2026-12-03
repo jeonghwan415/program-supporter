@@ -16,7 +16,8 @@ const [, , htmlPath, outDir] = process.argv;
 const c = makeChecker();
 
 (async () => {
-  const { browser, page, errors } = await openPage(htmlPath);
+  // v3.2.3 시계를 2026-12-02 10:00(한국)으로 고정하고, 날짜 기대값은 프로그램 함수(toISO) 없이 직접 적어요 (독립검증 5번)
+  const { browser, page, errors } = await openPage(htmlPath, { clock: new Date('2026-12-02T10:00:00+09:00') });
   const namesOk = await canCheckDownloadNames(browser);
   console.log('이 브라우저가 한글 파일 이름을 그대로 주는지: ' + (namesOk ? '예 → 모두 정확히 비교' : '아니요 → 한글 이름 항목은 미검증(환경)'));
   const nonAscii = s => /[^\x20-\x7e]/.test(s);
@@ -68,8 +69,11 @@ const c = makeChecker();
   await page.evaluate(() => { store.set('lastBackup', Date.now() - 40 * 86400000); go(1); });
   await page.waitForSelector('#backupNudge [data-nudge="ics"]');
   await one('달력 알림', '프로그램서포터_매달_백업알림.ics', () => page.click('#backupNudge [data-nudge="ics"]'));
-  const ymd = await page.evaluate(() => toISO(new Date()).replaceAll('-', ''));
+  const ymd = '20261202'; // 예전: page.evaluate(() => toISO(new Date())) — 검사할 함수로 기대값을 만들어서 그 함수가 틀려도 통과했음
+  // v3.2.3 브라우저가 한글 이름을 'download'로 바꾸는 환경에서도 날짜를 확인할 수 있게, 프로그램이 링크에 붙인 이름(a.download)도 함께 봐요 (추가 검사)
+  await page.evaluate(() => { const o = HTMLAnchorElement.prototype.click; window.__dlNames = []; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dlNames.push(this.download); return o.call(this); }; });
   await one('백업 파일', '프로그램서포터_백업_' + ymd + '.json', () => page.click('#backupBtn'));
+  c.eq(await page.evaluate(() => window.__dlNames.slice(-1)[0]), '프로그램서포터_백업_' + ymd + '.json', '백업 파일: 프로그램이 정한 이름(날짜 20261202, 시계 고정)');
   await page.evaluate(() => go(3));
 
   // 5) 보관함 파일 열기 — 넣은 파일 이름 그대로 (영문 이름·한글 이름)
