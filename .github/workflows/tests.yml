@@ -1,5 +1,8 @@
-# 브라우저 자동 테스트 — main에 올리거나 PR을 열면 4개 테스트를 돌림
-# 하나라도 콘솔 오류가 나면(ERRORS가 none이 아니면) 실패로 표시됨
+# 브라우저 자동 테스트 — main에 올리거나 PR을 열면 돌림
+# v3.2.1: 크롬·파이어폭스·웹킷 모두 '실패는 실패로' 표시해요 (참고용 continue-on-error 없앰).
+#   · 한 테스트가 실패해도 나머지를 끝까지 돌리고(run_ci.js), 마지막에 실패가 하나라도 있으면 그 브라우저 작업이 실패예요.
+#   · 브라우저별 통과·실패·미실행 표는 각 실행의 Summary 화면에 남아요.
+#   · 예전 테스트 12개(스냅샷 비교)는 크롬 전용이에요. 파이어폭스·웹킷 표에는 '실행 대상 아님'으로 나와요.
 name: tests
 on:
   push:
@@ -10,8 +13,13 @@ permissions:
   contents: read
 jobs:
   browser-tests:
+    name: ${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,19 +28,20 @@ jobs:
       - name: Playwright 설치
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
-      - name: 테스트 실행
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: 테스트 (끝까지 모두 실행, 실패가 있으면 실패)
+        env:
+          PW_BROWSER: ${{ matrix.browser }}
         run: |
-          mkdir -p .cache/shots
-          for t in tools/tests/test_*.js; do
-            echo "::group::$t"
-            node "$t" index.html .cache/shots
-            echo "::endgroup::"
-          done
+          if [ "${{ matrix.browser }}" = "chromium" ]; then
+            node tools/tests/run_ci.js --snapshots --v32
+          else
+            node tools/tests/run_ci.js --v32
+          fi
       - name: 화면 캡처 올리기
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.browser }}
           path: .cache/shots
           retention-days: 7

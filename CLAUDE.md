@@ -34,7 +34,8 @@ tools/analyze_vocabulary.py   형태소 빈도 + 워드클라우드 (개발할 �
 ## 실행
 
 - 확인: VS Code 오른쪽 아래 **Go Live** → `http://127.0.0.1:5500` (또는 `index.html` 더블클릭)
-- 브라우저 테스트: `tools/tests/README.md` (고친 뒤 세 개 모두 `ERRORS: none`인지 확인)
+- 브라우저 테스트: `tools/tests/README.md`. 고친 뒤 **`node tools/tests/run_snapshots.js`(예전 12개, 출력이 개선 전 스냅샷과 같아야 함)**와 `test_v32_*.js` 3개가 모두 `ERRORS: none`인지 확인. 화면 문구를 일부러 바꿨으면 `run_snapshots.js --update --reason "이유"` 후 바뀐 이유를 커밋 메시지에도 (스냅샷이 없으면 실패, 일반 실행은 스냅샷을 만들지 않음)
+- 테스트 결과는 **실제로 돌린 것만** `docs/15_테스트결과.md`에 적어요. 돌리지 않은 것은 '미확인'
 - 문법 검사: `<script>` 안을 꺼내 `node --check`로 확인 (외부 라이브러리가 없어서 이것만으로 충분)
 - 배포: main에 push → GitHub Actions → https://jeonghwan415.github.io/program-supporter/
 
@@ -64,6 +65,8 @@ tools/analyze_vocabulary.py   형태소 빈도 + 워드클라우드 (개발할 �
 | v2.5 추가 | `HWPX_TPL`·`buildHwpx()`·`hwpxCells()`·`zipStore()`, `minText()`·`parseOffDays()`, `ask()`(별이 확인 창), `focusKey()`·`restoreFocus()` | 한글 양식 칸 위치는 `hwpxCells()` 한 곳에 |
 | v2.4 추가 | `HOLIDAYS`·`computeDates()`·`skippedNote()`, `PhotoDB`·`savePhoto()`·`preparePhotos()`·`inlinePhotos()`, `aiDraft()`·`aiPrompt()`·`copyText()`, `makeLabel()`, `indDone()`, `storage` 이벤트, `say()` 아래 알림(`#toast`) | 공휴일은 **해마다 다음 해 추가**. 테스트는 `tools/tests/` 4종, CI `tests.yml` |
 | 11) AI (선택) | `polishWithAI()`, `AI_SCHEMA` | Claude API, 키가 있을 때만 |
+| v3.2.3 고침 | `AiGuard.toks()`(숫자+단위 한 글자 묶음, 앞 낱말)·`numMeaning()`(같은 말 뒤 숫자·순서 바뀜 → warn), `aiPending()`·`aiStale()`·`aiOkReady()`·`aiApply()`(AI 제안은 [적용]을 눌러야 들어감, warn은 `ask()` 확인, 보낸 뒤 칸을 고치면 적용 안 함), `aiUserMsg()`·`aiPrivBlocked()`·`aiConfirmOut()`·`aiCopyFlow()`(보내기·복사 전 개인정보 검사 + 전체 내용 확인 창 `#askPre`, `ask()`의 6번째 인자), `memKey`·`keyMode()`(이 창 저장이 막히면 메모리에만) | 저장 형식은 그대로, `aiReport.fields[f]`에 `proposed`·`base`·`applied`만 더함. v3.2에 저장된 ok/warn(proposed 없음)은 이미 적용된 것으로 봄 |
+| v3.2 추가 | `AiGuard`(`nums`·`seq`·`sameNums`·`privacy`·`check`·`diff`·`asText`·`orgs` — 화면과 떨어진 순수 함수), `AI_FIELDS`·`AI_LABEL`, `aiSnapshot()`·`aiValue()`, `aiReviewHTML()`(#aiReview 비교 상자), `aiRestoreField()`·`aiRestoreAll()`·`aiClear()`, 키: `getKey()`·`setKey(v, remember)`·`keyRemembered()`·`SKEY`, `warnIfNotSaved()`, `renderProgress()`(#progressLine), `#toolsMore`(휴대폰 설정) | plan에 `aiOriginal`(처음 원본, 한 번만)·`aiResult`·`aiReport{at, fields{f:{status,reasons,proposed}}}` 추가. 키는 기본 sessionStorage `ps.aiKey.session`, 기억하기면 localStorage `ps.aiKey`. 비교 상자의 버튼은 `data-aif`(입력 칸의 `data-f`와 겹치지 않게) |
 
 ## 데이터 형식
 
@@ -95,7 +98,7 @@ tools/analyze_vocabulary.py   형태소 빈도 + 워드클라우드 (개발할 �
 
 ## 꼭 지킬 규칙
 
-1. **숫자는 규칙으로.** 목표 인원·출석·날짜·만족도·예산은 코드로 계산하고, AI가 바꾸지 못하게 해요.
+1. **숫자는 규칙으로.** 목표 인원·출석·날짜·만족도·예산은 코드로 계산하고, AI가 바꾸지 못하게 해요. AI 답은 프롬프트를 믿지 말고 `AiGuard.check()`로 검사해요(v3.2). 검사를 느슨하게 바꾸려면 먼저 사용자에게 물어요.
 2. **선생님 문장을 지우지 않기.** 문장 도우미는 넣기·빼기만. 점검은 알려만 주고 막지 않아요.
 3. **한 파일 유지.** `index.html`에 외부 라이브러리·외부 글꼴을 넣지 않아요. 인터넷 없이도 열려야 해요.
 4. **큰 글씨·큰 버튼·쉬운 말.** 칩 최소 높이 42~52px, "프롬프트·템플릿" 같은 말 대신 "문장 도우미·부탁하기".
